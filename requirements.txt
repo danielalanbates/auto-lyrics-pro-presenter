@@ -1,23 +1,8 @@
-# Core transcription (MIT-licensed, CTranslate2 backend — real-time on CPU)
-faster-whisper>=1.0.0
-numpy>=1.24.0
-
-# Audio capture
-sounddevice>=0.4.6
-soundfile>=0.12.1
-scipy>=1.11.0
-
-# ProPresenter integration
-python-osc>=1.8.3
-requests>=2.31.0
-# .pro deck export (src/pp_proto generated schema) imports this directly;
-# don't rely on it arriving transitively via onnxruntime
-protobuf>=4.25.0
-
-# Utilities
-pyyaml>=6.0
-loguru>=0.7.2
-
-# Optional: high-quality offline vocal isolation (too slow for live use on CPU)
-# demucs>=4.0.0
-# torch>=2.1.0
+# AutoLyrics runtime dependencies. Copyright (c) 2026 Daniel Bates, BatesAI. See LICENSE.
+numpy>=1.26
+scipy>=1.11            # resampling a microphone that is not 16 kHz
+onnxruntime>=1.18      # runs the speech model on the CPU
+requests>=2.31         # ProPresenter's network API; one-time model download
+protobuf>=4.25         # writing ProPresenter decks
+sounddevice>=0.4.6     # microphone / input devices (input only, never output)
+rumps>=0.4.0           # the menu-bar app

@@ -1,0 +1,60 @@
+AutoLyrics for ProPresenter
+Copyright (c) 2026 Daniel Bates, BatesAI (https://batesai.org). All rights reserved.
+
+Licensed under the PolyForm Noncommercial License 1.0.0 with the BatesAI Commercial Use Addendum
+(see LICENSE). Contact: https://batesai.org, help@batesai.org.
+
+This file lists the third-party material this repository uses and the terms it carries. Nothing here
+changes those terms.
+
+--------------------------------------------------------------------------------
+1. Speech model: NVIDIA Parakeet-TDT-CTC-110M (CC-BY-4.0)
+--------------------------------------------------------------------------------
+
+AutoLyrics listens with the CTC head of NVIDIA's parakeet-tdt_ctc-110m
+(https://huggingface.co/nvidia/parakeet-tdt_ctc-110m), exported to ONNX and quantised to 8 bit by
+the OpenVoiceOS project (https://huggingface.co/OpenVoiceOS-Model-Exports/nvidia-parakeet-tdt_ctc-110m-onnx).
+Both are licensed CC-BY-4.0 (https://creativecommons.org/licenses/by/4.0/). The weights are NOT part of
+this repository: they are downloaded once, on first use, from the revision pinned in autolyrics/fetch.py and
+verified against a fixed SHA-256. Changes made by AutoLyrics: none to the weights; only the CTC output is used.
+
+--------------------------------------------------------------------------------
+2. autolyrics/pp_proto/: ProPresenter document schema (vendored, MIT)
+--------------------------------------------------------------------------------
+
+The generated `*_pb2.py` modules are compiled from the protobuf schema published by greyshirtguy/ProPresenter7-Proto
+(https://github.com/greyshirtguy/ProPresenter7-Proto), reverse-engineered from ProPresenter's own document format
+and not affiliated with Renewed Vision. MIT License, Copyright (c) 2023 greyshirtguy. The full text is in
+autolyrics/pp_proto/LICENSE.
+
+--------------------------------------------------------------------------------
+3. Test corpus: JamendoLyrics (not distributed)
+--------------------------------------------------------------------------------
+
+The evaluation uses the English songs of JamendoLyrics (Durand, Stoller and Ewert, "Contrastive Learning-Based
+Audio to Lyrics Alignment for Multiple Languages", ICASSP 2023; https://github.com/f90/jamendolyrics). The word-level
+annotations are MIT-licensed. The recordings are Creative Commons tracks from Jamendo with their own terms (listed
+per track in JamendoLyrics.csv). `tools/fetch_corpus.py` downloads them for local testing; nothing from the corpus is
+stored in this repository.
+
+--------------------------------------------------------------------------------
+4. Python dependencies (installed from PyPI under their own licences)
+--------------------------------------------------------------------------------
+
+numpy (BSD), scipy (BSD), onnxruntime (MIT), requests (Apache-2.0), protobuf (BSD), sounddevice (MIT; bundles
+PortAudio, MIT), rumps (BSD). Development only: huggingface_hub (Apache-2.0), demucs (MIT) and torch (BSD) for the
+optional vocal-separation experiment in tools/separate.py (Demucs htdemucs weights are MIT).
+
+--------------------------------------------------------------------------------
+5. archive/legacy-v2/
+--------------------------------------------------------------------------------
+
+The previous generation of this project (Whisper-based listening, a baked ProPresenter timeline, Spotify
+timeline), kept for reference and unmaintained. It carries its own NOTICE-level caveats in its README; it fetches
+lyrics from LRCLIB at runtime and ships no lyric text.
+
+--------------------------------------------------------------------------------
+6. Trademarks
+--------------------------------------------------------------------------------
+
+ProPresenter is a product of Renewed Vision, LLC. Neither company is affiliated with, nor endorses, this project.
