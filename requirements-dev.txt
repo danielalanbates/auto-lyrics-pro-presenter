@@ -1,0 +1,6 @@
+-r requirements.txt
+# Only for the optional vocal-separation experiment (tools/separate.py); heavy, not needed to run AutoLyrics:
+# demucs>=4.1
+# torch>=2.2
+# torchaudio>=2.2
+# soundfile>=0.12

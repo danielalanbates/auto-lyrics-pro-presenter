@@ -1,41 +1,34 @@
 [build-system]
-requires = ["setuptools>=68.0", "wheel"]
+requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "auto-lyrics-pro-presenter"
-version = "1.0.0"
-description = "AutoLyrics — hands-free lyric slides for ProPresenter. Listens to the room, follows the song, fires the right slide."
+name = "autolyrics-propresenter"
+version = "3.0.0"
+description = "ProPresenter that follows the band: advances lyric slides by listening, with section-aware timing."
 readme = "README.md"
 license = { file = "LICENSE" }
-authors = [{ name = "Daniel Bates" }]
+authors = [{ name = "Daniel Bates", email = "help@batesai.org" }]
 requires-python = ">=3.11"
+classifiers = [
+    "License :: Other/Proprietary License",
+    "Operating System :: MacOS",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Multimedia :: Sound/Audio :: Speech",
+]
 dependencies = [
-    "faster-whisper>=1.0.0",
-    "numpy>=1.24.0",
-    "sounddevice>=0.4.6",
-    "soundfile>=0.12.1",
-    "scipy>=1.11.0",
-    "python-osc>=1.8.3",
-    "requests>=2.31.0",
-    "protobuf>=4.25.0",
-    "pyyaml>=6.0",
-    "loguru>=0.7.2",
+    "numpy>=1.26", "scipy>=1.11", "onnxruntime>=1.18", "requests>=2.31",
+    "protobuf>=4.25", "sounddevice>=0.4.6", "rumps>=0.4.0",
 ]
 
 [project.urls]
-Homepage = "https://github.com/danielalanbates/auto-lyrics-pro-presenter"
+Homepage = "https://batesai.org"
 
 [project.scripts]
-autolyrics = "src.main:main"
+autolyrics = "autolyrics.__main__:main"
 
-[project.optional-dependencies]
-dev = [
-    "pytest>=7.4.0",
-    "pytest-asyncio>=0.21.0",
-    "black>=23.0.0",
-    "ruff>=0.1.0",
-]
+[tool.setuptools.packages.find]
+include = ["autolyrics*"]
 
-[tool.setuptools]
-packages = ["src", "src.pp_proto"]
+[tool.setuptools.package-data]
+autolyrics = ["assets/*.png", "assets/*.icns", "pp_proto/LICENSE"]

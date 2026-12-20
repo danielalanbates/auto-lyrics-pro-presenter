@@ -1,69 +1,88 @@
-# AutoLyrics — Operator Instructions
+# AutoLyrics: operator instructions
 
-Step-by-step instructions for running AutoLyrics on a Sunday morning, adding new songs, and re-verifying the system after changes. For architecture and design rationale, see [README.md](README.md).
+For the person running slides on a Sunday. Technical background is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-## 1. One-time setup
+## One-time setup (about 5 minutes, needs internet once)
 
-1. Install Python 3.11+ and dependencies:
-   ```bash
-   python3 -m venv .venv
-   .venv/bin/pip install -r requirements.txt
-   ```
-2. In ProPresenter: **Settings → Network → Enable Network** (leave the port on auto; the bridge discovers it).
-3. Check the mic and audio devices:
-   ```bash
-   .venv/bin/python -m src.main --list-devices
-   ```
-   The pipeline expects the built-in **MacBook Pro Microphone** for live capture.
+1. Install Python 3.12 if the Mac does not have it: `brew install python@3.12`.
+2. In ProPresenter: **Settings > Network > Enable Network**. Leave the port alone; AutoLyrics finds it. Demo mode is
+   fine; you do not need to sign in.
+3. In a Terminal, from this folder: `python3 tools/build_app.py --install`. This creates a private Python
+   environment under `~/Library/Application Support/AutoLyrics`, installs `AutoLyrics.app` into Applications, and
+   archives any older version.
+4. Open **AutoLyrics** from Applications. A small waveform-in-a-slide icon appears in the menu bar (there is no Dock icon).
+5. Click the icon > **Input** and choose where the sound comes from (see "What to plug in"). The first Start
+   downloads the 131 MB speech model once and asks macOS for microphone access.
 
-## 2. Running live (service day)
+## What to plug in
 
-1. Start ProPresenter and make sure Network is enabled.
-2. Start the app for the song about to be sung:
-   ```bash
-   .venv/bin/python -m src.main --song "For All My Days (Live at Camp)"
-   ```
-   On first run for a song this exports a native `.pro` deck into the ProPresenter library (named `AutoLyrics - <song> [<hash>]`), waits for ProPresenter to index it, then targets it. After that it listens to the room and auto-fires slides as lyrics are recognized.
-3. Watch the log: every fired slide is confirmed against ProPresenter's reported `slide_index` — a mismatch is logged, not silently ignored.
+| Source | Accuracy | Notes |
+|---|---|---|
+| **A vocal-only bus from the soundboard** into a USB input | Best | Worship-leader and backing-vocal mics only, no band. Recommended. |
+| The full mix from the board | Good on clear songs, weaker on dense rock and fast rap | See [docs/TESTING.md](docs/TESTING.md) for the measured difference |
+| A room microphone | Not yet measured | Room tests are on the roadmap |
 
-Song lyrics live in `~/songs` as `.txt` files, one slide per blank-line-separated block. `--list-songs` shows what's loadable.
+AutoLyrics only ever **listens**. It has no output stream and cannot make sound.
 
-## 3. Adding a new song
+## Running a service
 
-The reliable path is to build the reference deck from an actual recording with the same pipeline that runs live:
+1. Put the song's presentation live in ProPresenter (click its first slide, or any slide).
+2. Menu bar icon > **Start Listening**. The first line of the menu shows `Listening: <song> - slide 3 of 12`.
+3. Do nothing. Slides advance as the second-to-last word of each slide is sung.
+4. Next song: just take it live in ProPresenter. AutoLyrics switches by itself.
+5. Click a slide yourself at any time. AutoLyrics takes your click as the truth, adopts it, and carries on from there.
+   It never undoes an operator's click.
+6. **Stop Listening** when the service ends (or just quit).
 
-1. Add the track to the **"My Praise"** playlist in the Music app (or place a 16 kHz mono WAV at `tests/recordings/<slug>.wav` — slug is the lowercased, dash-separated title).
-2. Build the reference (records through the speakers+mic if no WAV exists; silent if one does):
-   ```bash
-   .venv/bin/python -m tests.harness build "Exact Track Name"
-   ```
-   This transcribes with the live windowed pipeline, prunes slides that don't fire consistently across time offsets and injected noise, and enforces a density floor (≥6 slides, ~1 per 45 s) so the deck is actually useful.
-3. Test it end-to-end against the mock bridge:
-   ```bash
-   .venv/bin/python -m tests.harness test "Exact Track Name"
-   ```
-   A pass requires every slide fired in order, 0..N-1.
+## Settings (menu bar icon)
 
-## 4. Verification
+| Item | What it does |
+|---|---|
+| Input | Which input device to listen to. |
+| Change Early By | Makes every slide change this much earlier. Set it to your slide transition's length so the new words are fully on screen when they are sung. Default Off. |
+| Learn Section Gaps | Remembers, per song, how long the band waits between sections (for example the quiet 2 seconds between Chorus 1 and Bridge 2) and holds the next slide until it is needed. Learned when a song is played through to its last slide in the written order (it is worked out afterwards, with hindsight), and used from the next time. Keyed by section name, so reordering the arrangement does not break it. |
+| Follow a Recording (Silent)... | Rehearse: runs a recording through AutoLyrics against the live ProPresenter without any sound. |
+| Open Log | Shows `~/Library/Logs/AutoLyrics/autolyrics.log`. |
 
-```bash
-# Full playlist through the mock bridge (skips songs already perfect;
-# plays audio through the speakers — volume is hard-capped at 30%)
-.venv/bin/python -m tests.run_playlist
+## When the band does something unplanned
 
-# Against REAL ProPresenter over the HTTP API:
-.venv/bin/python -m tests.pp_verify api                # trigger + read back every slide of every deck
-.venv/bin/python -m tests.pp_verify live "Track Name"  # full loop: mic → whisper → real PP slides
-.venv/bin/python -m tests.pp_verify live-all           # full loop for the whole playlist
+- **Repeats the chorus, skips a verse, goes back to the bridge:** AutoLyrics follows once it has heard about
+  one line of the new place (about 1 to 3 seconds). Until then the previous slide stays up. This is by design: it
+  will not jump on a single misheard word.
+- **A long instrumental:** the belief rests where the singing stopped; nothing advances. When singing resumes
+  on the next slide it catches up.
+- **It is wrong:** click the right slide. That is both the fix and the signal.
+
+## Command line
+
+```
+python -m autolyrics status                       # is ProPresenter reachable, what is on screen
+python -m autolyrics devices                      # list inputs
+python -m autolyrics follow [--device N] [--lead 0.3] [--learn-gaps]
+python -m autolyrics follow --file rehearsal.wav  # silent rehearsal, real time (add --fast to skip waiting)
+python -m autolyrics deck lyrics.txt --import     # lyric sheet -> ProPresenter deck
+python -m autolyrics gaps list                    # what it knows about each section hand-off
+python -m autolyrics gaps set "Song" "Chorus 1" "Bridge 2" 2.0   # Bridge 2 is not needed until 2 s after Chorus 1
+python -m autolyrics gaps clear "Song" "Chorus 1" "Bridge 2"
 ```
 
-Results land in `tests/live_playlist/results.json`. Re-running `run_playlist` only retries songs that aren't yet perfect.
+`gaps set` is the dependable route: what you tell it beats anything it learned. Names are the ProPresenter group
+names (the section labels on the slides), and the song name is the presentation name.
 
-## 5. Rules and gotchas
+Lyric sheet format for `deck`: `[Verse 1]` style headers, one blank line between slides, and a repeated header
+(`[Chorus]`) with nothing under it repeats the earlier section in the arrangement.
 
-- **Speaker volume never above 30%.** The harness enforces this (`MAX_OUTPUT_VOLUME` in `tests/harness.py`); don't raise it.
-- **Rebuilt decks need a fresh name.** ProPresenter caches a deck's parse by name for its whole session, even across file deletion. The exporter handles this by content-hashing the name (`AutoLyrics - <song> [<sha1-6>]`); if you edit lyrics, just re-run — the hash changes.
-- **Don't hand-author `.pro` protobufs.** Hand-built cues parse to zero slides in ProPresenter even when structurally identical to real ones. The exporter clones a verified PP-authored template; keep it that way.
-- **Prefer local WAV replay over Apple Music playback** for tests: streaming stalls mid-song, which breaks Whisper's context and run-to-run consistency. `tests/recordings/*.wav` (gitignored — copyrighted audio) is the source of truth.
-- **The test loop is acoustic, not injected.** Tests play audio out of the speakers and listen through the mic. Run them in a quiet room; background talking will pollute transcription.
-- **Memory pressure:** Whisper + ProPresenter + a VM on a 16 GB machine will swap heavily. Close what you don't need before long runs.
+## Troubleshooting
+
+| Symptom | Cause and fix |
+|---|---|
+| "ProPresenter's network API was not found" | Settings > Network > Enable Network in ProPresenter. |
+| Menu says "Problem: ..." | Open Log. The last lines say what failed. |
+| Nothing advances | Wrong input (check **Input**), input level too low, or the song's slides contain no lyrics text. |
+| Advances early in long instrumentals | Turn on **Learn Section Gaps** and run the song once; or use a vocal-only bus. |
+| Microphone permission prompt names "Python" | The app runs from a Python environment, so macOS may attribute the grant to it. Allow it. |
+
+## Safety
+
+No audio is played, recorded to disk, or sent anywhere. The only network traffic is the one-time model download and
+calls to ProPresenter on this Mac (127.0.0.1).

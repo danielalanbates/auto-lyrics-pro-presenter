@@ -1,95 +1,102 @@
-<p align="center">
-  <img src="assets/logo.svg" alt="AutoLyrics for ProPresenter" width="560">
-</p>
+<p align="center"><img src="docs/icon.png" width="96" alt="AutoLyrics"></p>
 
 # AutoLyrics for ProPresenter
 
-**Hands-free lyric slides.** AutoLyrics listens to the room through a microphone, transcribes the singing on-device with Whisper, matches it against the song's slide deck, and fires the right slide in ProPresenter — verified against ProPresenter's own reported state, not fire-and-forget.
+**ProPresenter that follows the band.** AutoLyrics listens to the music and advances your lyric slides as the
+second-to-last word of each slide is sung. The operator listens and watches; nothing needs clicking.
 
-No cloud, no timers, no MIDI cues from the band. Just a Mac that hears the song and keeps the lyrics on screen where they belong.
+> **Status: v3.0.0 pre-release.** It works end to end against a real ProPresenter 22 and is measured on 20 songs
+> in 9 genres, but it is **not 100% accurate**, and it has not yet been tested in a real room. The honest numbers
+> are below and in [docs/TESTING.md](docs/TESTING.md). Treat it as an assistant with a manual override, not an
+> autopilot, until it has had a Sunday of use.
 
-## Why
+## What it does
 
-Every weekend a volunteer sits at a computer pressing the space bar in time with a worship band. When they're late, the congregation stops singing; when they're distracted, the chorus goes up with the verse still on screen. AutoLyrics does that job: it follows the singers, not a click track, so it stays correct through extended bridges, repeated choruses, and spontaneous moments.
+| | |
+|---|---|
+| **Follows the singing** | A small speech model (NVIDIA Parakeet 110M, CPU only, about 1/60 of real time) hears the song; a probabilistic tracker works out *where in your lyrics* the band is. |
+| **Advances at the second-to-last word** | The next slide goes up as soon as the second-to-last word of the current one has been sung. |
+| **Section-aware delays** | A section hand-off can wait: "Bridge 2 is not needed until 2 s after Chorus 1 ends". Gaps are keyed by **section name** (the ProPresenter group), never slide number, so re-ordering the arrangement is safe. They can be set by hand or learned from a played-through song. |
+| **Transition lead** | "Change Early By" fires each change early to cover a slide transition. |
+| **Copes with unplanned changes** | A repeated chorus, a skipped verse or a return to the bridge is followed after about a line of evidence. An operator's own click is always accepted and never undone. |
+| **Never makes a sound** | It only opens *input* devices. Tests run recordings through software; no speaker is ever used. |
+| **Private** | Everything runs on the Mac. The only downloads are the 131 MB speech model (once) and nothing else; ProPresenter is reached on `127.0.0.1`. |
 
-## How it works
+### About the word "extension"
 
-```
-┌─────────────────┐   ┌──────────────────┐   ┌──────────────────────┐
-│  Audio Capture  │──▶│   Lyric Engine   │──▶│  ProPresenter Bridge │
-│  (macOS mic)    │   │ (faster-whisper) │   │  (HTTP API v1)       │
-└─────────────────┘   └──────────────────┘   └──────────────────────┘
-```
+ProPresenter has **no plug-in interface for third-party code** (verified in 22.1; see
+[docs/PROPRESENTER.md](docs/PROPRESENTER.md)). AutoLyrics is therefore a companion: a menu-bar app and command
+line that drive ProPresenter through its official network API, the same way Renewed Vision's own Stream Deck
+plug-in does. It works in **demo mode without signing in**.
 
-| Module | Purpose |
-|--------|---------|
-| `src/audio_capture.py` | Live audio input from the mic (sounddevice), captured at the device's native rate and decimated to 16 kHz |
-| `src/vocal_isolation.py` | Optional offline vocal-separation experiments — not in the live path: decks are built from raw mic audio, so live transcription uses the same raw audio |
-| `src/lyric_engine.py` | Windowed faster-whisper transcription + slide-based matching with auto-fire, forward-only bias, jump penalties, and soft-hit confirmation |
-| `src/propresenter_bridge.py` | ProPresenter 7 HTTP API: port auto-discovery, slide triggers, and state read-back |
-| `src/pro_export.py` | Exports a lyric deck as a native `.pro` presentation that ProPresenter indexes automatically |
-| `src/pp_proto/` | Generated protobuf schema for `.pro` files ([greyshirtguy/ProPresenter7-Proto](https://github.com/greyshirtguy/ProPresenter7-Proto), MIT) |
-| `src/song_loader.py` | Loads blank-line-separated slide lyrics from the songs directory |
+## How accurate is it
 
-### The matching engine
+Measured on 20 English songs from the public JamendoLyrics corpus (pop, rock, electronic, hip-hop, indie, reggae,
+blues, metal, R&B), replayed through the whole pipeline in software. A slide change counts as *on time* when it
+lands between 0.2 s before the second-to-last word starts and 0.5 s after the next slide's first word.
 
-Whisper transcription of live music through a room mic is noisy — mistranscribed words, dropped phrases, crowd noise. The engine is built to be robust to that:
+| Condition | Slide changes on time | Sung words on the right slide |
+|---|---|---|
+| Full studio mix, all 20 songs | **339 / 460 = 73.7%** | 81.8% |
+| ... the 14 songs whose words the model can place (hindsight alignment >= 95% within 1 s) | 268 / 323 = 83.0% | 90.5% |
+| ... the 6 dense mixes (hindsight < 95%) | 71 / 137 = 51.8% | 61.6% |
+| Vocal stem only, the 6 songs separated so far | 130 / 158 = 82.3% | 83.1% |
+| ... same 6 songs as full mix | 124 / 158 = 78.5% | 79.8% |
+| ... vocal stem without the one dense metal-rock song that fails even then | 128 / 136 = 94.1% | 96.7% |
+| Songs with every change on time and none spurious | 2 of 20 (mix), 1 of 6 (stem) | |
 
-- **Slide-based matching, not line-based.** Each 12-second transcription window is scored against whole slides. Only the current slide, a small lookahead, and (by default) *no* lookbehind are candidates — back-jumps cause chorus oscillation.
-- **Confidence tiers.** A strong match fires immediately; weaker ("soft") matches must repeat across consecutive windows before firing, and jumping 2+ slides ahead requires both extra confidence margin and more consecutive hits.
-- **Forward bias with a tie-break toward the earliest candidate**, so repeated sections resolve to the slide the band is actually on.
+What fails, plainly: dense rock, metal and fast rap where the singer is buried or the words cannot be heard
+(one metal-rock song scores 1/22 even from a separated vocal). The recogniser is not the limit: aligning the same
+audio *with hindsight* places 17 of 20 songs' words within 1 s at 91-100%. The limit is that a live system has no
+future to look at. A **vocal-only channel from the soundboard** is the recommended input and the cheapest way to
+close most of the gap. Per-song results, unplanned-change tests and the live ProPresenter test are in
+[docs/TESTING.md](docs/TESTING.md); the plan for closing the rest is in [docs/ROADMAP.md](docs/ROADMAP.md).
 
-### Reference decks are built by the pipeline that runs live
-
-A song's slide deck isn't hand-typed — it's produced by playing the actual recording through the speakers, listening through the mic, and transcribing with the *same* windowed pipeline used on Sunday. Then it's pruned for self-consistency: the deck is simulated at multiple time offsets and with injected noise, and slides that don't fire in order across all variants are removed (with a density floor — ≥6 slides, roughly one per 45 seconds — so pruning can't produce a trivially-passing skeleton deck). The result: the deck only contains slides the live pipeline can reliably recognize.
-
-### Hard-won ProPresenter lessons baked in
-
-- **`.pro` export clones a ProPresenter-authored template.** Hand-built protobuf cues parse to *zero* slides in ProPresenter even when structurally identical. The exporter embeds a verified PP-authored cue + presentation skeleton and swaps in UUIDs and lyric RTF.
-- **Deck names are content-hashed** (`AutoLyrics - <song> [<sha1-6>]`) because ProPresenter caches a deck's parse by name for its whole session, even across file deletion. Edit the lyrics and the name changes with them.
-- **Read-back everywhere.** Every fired slide is confirmed against ProPresenter's reported `slide_index`; a mismatch is logged, never silently ignored.
-
-## Requirements
-
-- macOS with ProPresenter 7 — **Settings → Network → Enable Network** checked (leave the port on auto; AutoLyrics discovers it)
-- Python 3.11+
-- A microphone that hears the room (the built-in MacBook mic works)
-
-## Quick start
+## Install (macOS, Apple Silicon or Intel)
 
 ```bash
+brew install python@3.12                     # if you do not have Python 3.11+
 git clone https://github.com/danielalanbates/auto-lyrics-pro-presenter.git
 cd auto-lyrics-pro-presenter
-python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
-
-# Sanity checks
-.venv/bin/python -m src.main --list-devices
-.venv/bin/python -m src.main --list-songs
-
-# Go live: exports the deck into ProPresenter (first run), targets it,
-# then auto-fires slides as the song is sung
-.venv/bin/python -m src.main --song "For All My Days (Live at Camp)"
+python3 tools/build_app.py --install         # private venv + /Applications/AutoLyrics.app
 ```
 
-Songs live in `~/songs` as `.txt` files: one slide per blank-line-separated block. See [INSTRUCTIONS.md](INSTRUCTIONS.md) for the full operator runbook — service-day steps, adding songs, and gotchas.
+In ProPresenter turn on **Settings > Network > Enable Network**. Open AutoLyrics, pick the **Input**, press
+**Start Listening**. Full steps, settings and troubleshooting: [INSTRUCTIONS.md](INSTRUCTIONS.md).
 
-## Testing
-
-The harness is a genuine acoustic loop: it plays real recordings through the speakers, listens through the mic, runs the full live pipeline, and requires every slide to fire in order (0..N-1). No injected audio, no mocked transcription.
+Command line, no app needed:
 
 ```bash
-# Build references + live-test the whole playlist against a mock bridge
-.venv/bin/python -m tests.run_playlist
-
-# Verify against REAL ProPresenter over the HTTP API
-.venv/bin/python -m tests.pp_verify api                 # deterministic: trigger + read back every slide
-.venv/bin/python -m tests.pp_verify live "Track Name"   # full loop: mic → whisper → real PP slides
-.venv/bin/python -m tests.pp_verify live-all
+python -m autolyrics status
+python -m autolyrics follow --device 2 --lead 0.3 --learn-gaps
+python -m autolyrics follow --file rehearsal.wav          # silent rehearsal against the live ProPresenter
+python -m autolyrics gaps set "Song" "Chorus 1" "Bridge 2" 2.0
+python -m autolyrics deck lyrics.txt --import             # lyric sheet -> ProPresenter deck
 ```
 
-`tests/live_playlist/results.json` records per-song results; re-runs skip songs that are already perfect. Run tests in a quiet room — the loop is acoustic, and background conversation pollutes transcription.
+## How it works, in one paragraph
 
-## License
+Audio goes through a 6 s sliding window to the speech model, which gives a probability for every sub-word token
+every 80 ms. A hidden-Markov tracker over the *tokens of your slides* turns that into "the band is probably at this
+word". Time pressure, skip-ahead over unheard words, and gating by whether anything is being sung keep it from
+stalling behind a singer or drifting through an instrumental. A small decision layer moves the slide on at the
+second-to-last word, holds it for a known section gap, follows jumps once the evidence is sustained, and re-syncs
+whenever the operator clicks. Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-MIT — see [LICENSE](LICENSE). The `.pro` protobuf schema is from [greyshirtguy/ProPresenter7-Proto](https://github.com/greyshirtguy/ProPresenter7-Proto) (MIT). Test recordings are copyrighted audio and are not distributed with this repository.
+## Repository
+
+| Path | |
+|---|---|
+| `autolyrics/` | the product |
+| `tests/` | 35 unit tests on synthetic audio and a stand-in ProPresenter (`python -m unittest discover -s tests`) |
+| `tools/` | evaluation, corpus and model fetchers, app builder, icon generator |
+| `docs/` | architecture, ProPresenter notes, test results, roadmap and dead ends |
+| `AGENTS.md` | for AI agents continuing the work remotely |
+| `archive/legacy-v2/` | the previous generation (Whisper, baked timelines, Spotify), unmaintained |
+
+## Licence
+
+Copyright (c) 2026 Daniel Bates, BatesAI. All rights reserved. PolyForm Noncommercial License 1.0.0 plus the BatesAI
+Commercial Use Addendum (10% of revenue); see [LICENSE](LICENSE). Third-party notices, including the CC-BY-4.0
+attribution for NVIDIA Parakeet, are in [NOTICE](NOTICE). More at [batesai.org](https://batesai.org), questions to
+help@batesai.org. ProPresenter is a product of Renewed Vision, LLC, which is not affiliated with this project.

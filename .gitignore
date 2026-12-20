@@ -1,47 +1,33 @@
 # Python
 __pycache__/
 *.py[cod]
-*$py.class
-*.so
-.Python
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
 *.egg-info/
-.installed.cfg
-*.egg
-
-# Virtual environments
+build/
+dist/
 .venv/
 venv/
-ENV/
 
-# IDE
-.vscode/
-.idea/
-*.swp
-*.swo
+# Local data: models, test corpus, caches, results, decks and recordings
+/models/
+/jamendo/
+/cache/
+/results/
+/testdecks/
+*.wav
+*.mp3
+*.flac
+*.m4a
+*.aiff
+recordings/
+**/recordings/
 
-# OS
+# Personal and machine-specific
+.env
+*.env
 .DS_Store
-
-# Songs directory (user-managed)
-songs/
-
-# Config (may contain secrets)
-config.yaml
-.venv/
-
-# Copyrighted test fixtures — local only, never published
-tests/recordings/
-tests/live_playlist/*.txt
-tests/*.log
+.idea/
+.vscode/
+*.log
+*.local.json
+gaps.json
+settings.local.json

@@ -1,0 +1,59 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+
+# Songs directory (user-managed, legacy src.main lyrics)
+songs/
+
+# Config (may contain secrets)
+config.yaml
+
+# Copyrighted test fixtures — local only, never published
+tests/recordings/
+tests/live_playlist/*.txt
+
+# Logs anywhere in the tree (tests/*.log, workspace/logs, run logs)
+*.log
+
+# Local routine workspace (results JSON, screenshots, retired decks, caches).
+# Everything measured in the README lives here; a fresh clone has none of it.
+workspace/
+
+# The built .app (tools/build_app.py) — rebuilt from the checkout, never committed
+dist/
+
+# Anything personal: library paths, church-specific playlists, per-machine
+# notes. Committed files reference this folder only as an example location.
+private/

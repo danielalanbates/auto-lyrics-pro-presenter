@@ -1,0 +1,34 @@
+# AutoLyrics for ProPresenter — runtime dependencies.
+# Keep in step with [project.dependencies] in pyproject.toml.
+# Copyright (c) 2026 Daniel Bates, BatesAI. See LICENSE.
+
+# Core transcription (MIT-licensed, CTranslate2 backend — real-time on CPU).
+# Models used offline: distil-small.en (3.47 s / 12 s window), base.en
+# (1.46 s), tiny.en (0.74 s) — measured on the 2026-08-16 machine, int8, 4
+# threads. faster-whisper downloads them on first use.
+faster-whisper>=1.0.0
+numpy>=1.24.0
+
+# Audio capture and playback (PortAudio via sounddevice; ffmpeg decodes files)
+sounddevice>=0.4.6
+soundfile>=0.12.1
+scipy>=1.11.0
+
+# ProPresenter integration
+python-osc>=1.8.3
+requests>=2.31.0
+# .pro deck export (src/pp_proto generated schema) imports this directly;
+# don't rely on it arriving transitively via onnxruntime
+protobuf>=4.25.0
+
+# Menu-bar app (macOS status bar). ProPresenter has no plugin SDK, so the
+# operator-facing "extension" is an external app driving its network API.
+rumps>=0.4.0
+
+# Utilities
+pyyaml>=6.0
+loguru>=0.7.2
+
+# Optional: high-quality offline vocal isolation (too slow for live use on CPU)
+# demucs>=4.0.0
+# torch>=2.1.0

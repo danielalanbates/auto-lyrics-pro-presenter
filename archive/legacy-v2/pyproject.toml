@@ -1,0 +1,62 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "auto-lyrics-pro-presenter"
+# Single source of truth for the version is src/__init__.py (__version__);
+# tools/build_app.py reads it for the .app's Info.plist and src/main.py
+# imports it. Keep this line in step when bumping — 2.1.0 = the packaging /
+# licence / listen-only release of 2026-08-24.
+version = "2.2.0"
+description = "AutoLyrics — hands-free lyric slides for ProPresenter. Bakes the song's timing into the deck so ProPresenter advances itself, or follows a live band by ear."
+readme = "README.md"
+# PolyForm Noncommercial 1.0.0 + BatesAI Commercial Use Addendum (revenue
+# share). Not an OSI-approved licence — hence no "License ::" classifier
+# other than Other/Proprietary.
+license = { file = "LICENSE" }
+authors = [{ name = "Daniel Bates", email = "help@batesai.org" }]
+requires-python = ">=3.11"
+classifiers = [
+    "License :: Other/Proprietary License",
+    "Operating System :: MacOS",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Multimedia :: Sound/Audio :: Speech",
+]
+dependencies = [
+    "faster-whisper>=1.0.0",
+    "numpy>=1.24.0",
+    "sounddevice>=0.4.6",
+    "soundfile>=0.12.1",
+    "scipy>=1.11.0",
+    "python-osc>=1.8.3",
+    "requests>=2.31.0",
+    "protobuf>=4.25.0",
+    "pyyaml>=6.0",
+    "loguru>=0.7.2",
+    # The menu-bar app. Was only in requirements.txt, so `pip install .`
+    # produced an install whose `autolyrics-menubar` could not import.
+    "rumps>=0.4.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/danielalanbates/auto-lyrics-pro-presenter"
+Licensor = "https://batesai.org"
+
+[project.scripts]
+autolyrics = "src.autolyrics:main"                  # baked timeline — the default
+autolyrics-spotify = "src.follow_spotify:main"      # follow Spotify's playhead
+# Live band: the listening path. Pointed at the legacy reactive engine
+# (src.main) until 2.1.0; that engine put 1 slide of 22 up on time and is
+# kept only for --list-devices.
+autolyrics-listen = "src.follow_listen:main"
+autolyrics-menubar = "src.menubar_app:main"         # the menu-bar app itself
+
+[project.optional-dependencies]
+dev = [
+    "black>=23.0.0",
+    "ruff>=0.1.0",
+]
+
+[tool.setuptools]
+packages = ["src", "src.pp_proto"]
